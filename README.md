@@ -1,5 +1,34 @@
 # CS-433 Project 2, Option A: Compute-Limited LLM Training for Math & Code
 
+## Our model and results
+
+[Final recipe](runs/experiment.sh) · [Paper](report/report.pdf) · [Training ablations](runs/ablations/)
+
+From the repository root, set `NANOCHAT_BASE_DIR` to a fresh directory and run `bash runs/experiment.sh` to train, evaluate, and package cross-RL. Set `NPROC` to the number of GPUs (default 1). To evaluate the package, run `.venv/bin/python -m scripts.evaluate --submission "$NANOCHAT_BASE_DIR/submission"`.
+
+Each row of Table II has one Bash recipe. Run it from the repository root with a fresh `NANOCHAT_BASE_DIR`. Each recipe builds its own inputs and trains from scratch by default. The four SFT ablations also save all predictions and check the measured training FLOPs.
+
+| Table II recipe | Runner |
+|---|---|
+| Scaled course baseline | [scaled-baseline.sh](runs/ablations/scaled-baseline.sh) |
+| Smaller SFT batch | [small-batch.sh](runs/ablations/small-batch.sh) |
+| Web updates to SFT | [longer-sft.sh](runs/ablations/longer-sft.sh) |
+| Math/code continuation | [domain-continuation.sh](runs/ablations/domain-continuation.sh) |
+| Math RL | [experiment.sh](runs/experiment.sh) |
+
+For the shared-parent ablation on SCITAS, export the same private `NANOCHAT_BASE_DIR` on course storage visible to both Jed and Kuma for all four ablations. On Jed, run the following once to prepare both TinyGSM pools and the tokenizer:
+
+```bash
+export GPU_EXTRA=gpu-cu126 OMP_NUM_THREADS=1
+uv sync --extra "$GPU_EXTRA"
+source .venv/bin/activate
+python -m scripts.prepare_data --config configs/data/cross_rl.json --num-workers="${SLURM_CPUS_PER_TASK:-8}"
+python -m scripts.prepare_data --config configs/data/baseline.json --only tinygsm --num-workers="${SLURM_CPUS_PER_TASK:-8}"
+python -m scripts.tok_train
+```
+
+On Kuma, export `GPU_EXTRA=gpu-cu126` and `SKIP_DATA=1`. Run the scaled baseline and small-batch recipes. After small-batch completes and saves `base_checkpoints/web/meta_002520.json`, run longer-sft and domain-continuation with `SKIP_PRETRAIN=1` to reuse those exact weights. Each still trains its own continuation. Run the final math RL recipe in a separate fresh directory. The study used one GPU per run, dispatched through `pixi run scitas` on Fermat with `--account=cs-433 --qos=academic`, Jed's `academic` CPU partition and Kuma's `l40s` GPU partition.
+
 You get a fixed compute budget, counted in FLOPs, and an empty model. With that budget you train a small
 language model **from scratch**, to score as high as possible on a **hidden** suite of grade-school math and basic
 Python programming problems. Every model is evaluated the same way: one greedy answer per problem.

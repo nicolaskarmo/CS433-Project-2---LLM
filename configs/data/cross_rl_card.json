@@ -1,0 +1,12 @@
+{
+  "notes": "Course data pipeline with standard deduplication and decontamination. Fixed FineWeb tokenizer. All neural data-selection FLOPs are zero. SFT source weights are repetition counts.",
+  "sources": [
+    {"name": "fineweb", "how_used": "Four shards for the fixed tokenizer and 2,520 d12 base updates."},
+    {"name": "finemath", "how_used": "Five shards, weight 0.6 for 1,024 continued-pretraining updates."},
+    {"name": "codeparrot", "how_used": "Four shards, weight 0.4 for continued pretraining."},
+    {"name": "gsm8k", "how_used": "SFT uses the processed conversational train split at weight 16. RL uses the separately prepared fixed course math problem set with a 20M rollout-token target."},
+    {"name": "mbpp", "how_used": "Course non-test MBPP conversations at SFT weight 32."},
+    {"name": "tinygsm_wide", "how_used": "84,000 TinyGSM training documents at SFT weight 4."},
+    {"name": "smoltalk", "how_used": "46,000 SmolTalk training documents at SFT weight 4."}
+  ]
+}
