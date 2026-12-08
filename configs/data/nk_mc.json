@@ -1,0 +1,33 @@
+{
+  "comment": "Nicolas: example math+code pretraining data; SFT sources sized as in baseline.json (tinygsm_base, smoltalk_base) so SFT matches the baseline.",
+  "pretrain": {
+    "fineweb": {
+      "registry": "fineweb",
+      "num_shards": 4
+    },
+    "finemath": {
+      "registry": "finemath",
+      "num_shards": 5
+    },
+    "codeparrot": {
+      "registry": "codeparrot",
+      "num_shards": 4
+    }
+  },
+  "sft": {
+    "gsm8k": {
+      "registry": "gsm8k"
+    },
+    "mbpp": {
+      "registry": "mbpp"
+    },
+    "tinygsm_base": {
+      "registry": "tinygsm",
+      "max_docs": 21000
+    },
+    "smoltalk_base": {
+      "registry": "smoltalk",
+      "max_docs": 46000
+    }
+  }
+}
