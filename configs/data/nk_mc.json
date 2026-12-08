@@ -28,6 +28,10 @@
     "smoltalk_base": {
       "registry": "smoltalk",
       "max_docs": 46000
+    },
+    "tinygsm_wide": {
+      "registry": "tinygsm",
+      "max_docs": 84000
     }
   }
 }
