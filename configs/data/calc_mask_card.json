@@ -1,0 +1,41 @@
+{
+  "notes": "The official data pipeline performs deduplication and decontamination. C_data is zero. SFT uses the standard token loss, except that supervised number tokens directly following '=' in MetaMathQA answers (both stages) and SmolTalk answers (first stage) get zero loss weight; the catalog text is unchanged (scripts/calc_mask.py). Source weights count repetitions in a shuffled mixture, with training stopped after the specified number of updates.",
+  "sources": [
+    {
+      "name": "fineweb",
+      "how_used": "Four shards for the fixed tokenizer and 2,520 web pretraining steps."
+    },
+    {
+      "name": "finemath",
+      "how_used": "Five shards at weight 0.6 for 3,072 continued pretraining steps."
+    },
+    {
+      "name": "codeparrot",
+      "how_used": "Four shards at weight 0.4 for continued pretraining."
+    },
+    {
+      "name": "gsm8k",
+      "how_used": "Native calculator annotations. SFT weights 16 and 64 in successive stages."
+    },
+    {
+      "name": "mbpp",
+      "how_used": "Course function solutions with a visible test. SFT weights 32 and 128."
+    },
+    {
+      "name": "tinygsm_wide",
+      "how_used": "Catalog TinyGSM with a cap of 84,000 documents. SFT weights 4 and 3."
+    },
+    {
+      "name": "smoltalk",
+      "how_used": "Catalog SmolTalk with a cap of 46,000 documents. First SFT stage weight 4; in-text equation results unsupervised."
+    },
+    {
+      "name": "metamath120k",
+      "how_used": "Catalog GSM-derived MetaMathQA with a cap of 120,000 documents. SFT weights 2 and 1; in-text equation results unsupervised."
+    },
+    {
+      "name": "magicoder",
+      "how_used": "Catalog Magicoder Python conversations. SFT weights 3 and 1."
+    }
+  ]
+}
