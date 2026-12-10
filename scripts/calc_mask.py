@@ -4,23 +4,18 @@ The catalog text is unchanged; only which existing tokens are supervised changes
 token ending in '=', optional whitespace/'$' tokens stay supervised and the following run of number
 tokens (digits, '.', ',', leading '-') gets weight 0. Tool outputs are already unsupervised.
 """
-from collections import Counter
-import json
 import re
-from pathlib import Path
 
 NUM = re.compile(r"^-?[\d.,]+$")
-GAP = re.compile(r"^[\s$]*$")
+GAP = re.compile(r"^[\s$]+$")
+COMPARISONS = ("==", "<=", ">=", "!=")
 
 
 class CalcMask:
     def __init__(self, tokenizer, sources):
-        self.sources = set(sources)
         self.tokenizer = tokenizer
-        self.text = {}
-        self.masked = Counter()
-        self.equations = Counter()
-        self.conversations = Counter()
+        self.sources = set(sources)
+        self.text = {} # token id -> text
 
     def piece(self, token):
         if token not in self.text:
@@ -28,32 +23,19 @@ class CalcMask:
         return self.text[token]
 
     def __call__(self, ids, mask, source):
+        """The supervision mask of one conversation of this source, without its in-text equation results."""
         if source not in self.sources:
             return mask
         out = list(mask)
-        n = len(ids)
         i = 0
-        hit = False
-        while i < n:
-            if mask[i] and self.piece(ids[i]).rstrip().endswith("=") and not self.piece(ids[i]).rstrip().endswith(("==", "<=", ">=", "!=")):
-                j = i + 1
-                while j < n and mask[j] and GAP.match(self.piece(ids[j])) and self.piece(ids[j]) != "":
-                    j += 1
-                k = j
-                while k < n and mask[k] and NUM.match(self.piece(ids[k])):
-                    out[k] = 0
-                    k += 1
-                if k > j:
-                    self.masked[source] += k - j
-                    self.equations[source] += 1
-                    hit = True
-                i = max(k, i + 1)
-            else:
-                i += 1
-        self.conversations[source] += hit
+        while i < len(ids):
+            text = self.piece(ids[i]).rstrip()
+            equation = mask[i] and text.endswith("=") and not text.endswith(COMPARISONS)
+            i += 1
+            if equation:
+                while i < len(ids) and mask[i] and GAP.match(self.piece(ids[i])):
+                    i += 1
+                while i < len(ids) and mask[i] and NUM.match(self.piece(ids[i])):
+                    out[i] = 0
+                    i += 1
         return out
-
-    def write(self, path):
-        Path(path).write_text(json.dumps({"sources": sorted(self.sources), "masked_tokens": self.masked,
-                                          "masked_equations": self.equations,
-                                          "conversations_with_mask": self.conversations}, sort_keys=True) + "\n")

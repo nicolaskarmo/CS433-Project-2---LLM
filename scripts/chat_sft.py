@@ -18,7 +18,6 @@ The training FLOPs are added to the compute ledger inherited from the parent che
 import gc
 import math
 import argparse
-import platform
 import os
 os.environ["PYTORCH_ALLOC_CONF"] = "expandable_segments:True"
 import time
@@ -36,6 +35,7 @@ from scripts.evaluate import run_suite, summarize
 from tasks.eval_suite import load_suite, format_summary
 from tasks.registry import build_sft_mixture, mixture_sources
 from nanochat.datapipe import fingerprints
+from scripts.calc_mask import CalcMask
 import random
 from dataclasses import asdict
 
@@ -75,7 +75,7 @@ parser.add_argument("--val-suite", type=str, default="data/val", help="validatio
 parser.add_argument("--save-every", type=int, default=-1, help="save a checkpoint every N steps (-1 = only at the end)")
 # Data mixture
 parser.add_argument("--mixture", type=str, default="gsm8k:4,mbpp:8,tinygsm:1,smoltalk:1", help="SFT mixture over built SFT sources, see tasks/registry.py")
-parser.add_argument("--calc-mask", type=str, default="", help="comma-separated SFT sources whose in-text equation results get zero loss weight (text unchanged), see scripts/calc_mask.py")
+parser.add_argument("--calc-mask", type=str, default="", help="comma-separated SFT sources whose in-text equation results get zero loss weight, see scripts/calc_mask.py")
 args = parser.parse_args()
 user_config = vars(args).copy()
 # -----------------------------------------------------------------------------
@@ -176,16 +176,13 @@ for group in optimizer.param_groups:
 
 # SFT data mixture and DataLoader
 train_dataset, val_dataset, mixture_desc = build_sft_mixture(args.mixture)
-calc_mask = None
-if args.calc_mask:
-    from pathlib import Path
-    import numpy as np
-    from scripts.calc_mask import CalcMask
-    calc_mask = CalcMask(tokenizer, args.calc_mask.split(","))
-    def source_of(dataset, index):
-        position = int(dataset.order[index])
-        task = dataset.tasks[int(np.searchsorted(dataset.starts, position, side="right")) - 1]
-        return Path(task.filepath).parent.name
+calc_mask = CalcMask(tokenizer, args.calc_mask.split(",")) if args.calc_mask else None
+
+def source_of(mixture, index):
+    """Name of the built SFT source that conversation `index` of the shuffled mixture comes from."""
+    task = mixture.tasks[int(mixture.starts.searchsorted(mixture.order[index], side="right")) - 1]
+    return os.path.basename(os.path.dirname(task.filepath))
+
 print0(f"Training mixture: {len(train_dataset):,} rows: {mixture_desc}")
 print0(f"Held-out val mixture (for val bpb): {len(val_dataset):,} rows")
 
@@ -406,14 +403,11 @@ while True:
     if last_step or (args.save_every > 0 and step > 0 and step % args.save_every == 0):
         output_dirname = args.output_tag or args.model_tag or f"d{depth}" # e.g. d12
         checkpoint_dir = os.path.join(base_dir, "chatsft_checkpoints", output_dirname)
-        # Record the standard SFT loss and runtime used by the measured recipe.
         ledger = ledger_add_stage(ledger_from_meta({"compute_ledger": parent_ledger}), "sft", flops_so_far,
                                   run=args.run, model_tag=output_dirname, step=step, tokens=total_batch_size * step,
-                                  specialist="standard", python_version=platform.python_version(),
-                                  **({"calc_mask": args.calc_mask} if calc_mask is not None else {}), mixture=args.mixture, parent=f"{args.source}:{args.model_tag}:{args.model_step}",
+                                  mixture=args.mixture, parent=f"{args.source}:{args.model_tag}:{args.model_step}",
+                                  **({"calc_mask": args.calc_mask} if args.calc_mask else {}),
                                   data={"sft": fingerprints(mixture_sources(args.mixture), "sft")})
-        if calc_mask is not None:
-            calc_mask.write(os.path.join(base_dir, f"calc-mask-{output_dirname}.json"))
         save_checkpoint(
             checkpoint_dir,
             step,

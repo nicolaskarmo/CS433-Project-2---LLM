@@ -1,5 +1,5 @@
 {
-  "notes": "The official data pipeline performs deduplication and decontamination. C_data is zero. SFT uses the standard token loss, except that supervised number tokens directly following '=' in MetaMathQA answers (both stages) and SmolTalk answers (first stage) get zero loss weight; the catalog text is unchanged (scripts/calc_mask.py). Source weights count repetitions in a shuffled mixture, with training stopped after the specified number of updates.",
+  "notes": "Standard data pipeline (deduplication and decontamination), C_data = 0. SFT weights are passes over a source in the shuffled mixture; training stops after the stated updates. Calculator mask: the number tokens right after '=' in MetaMathQA answers (both SFT stages) and SmolTalk answers (first stage) get zero loss weight; the catalog text is unchanged (scripts/calc_mask.py). RL: the fixed stage with 3e7 tokens on code problems and none on math problems.",
   "sources": [
     {
       "name": "fineweb",
@@ -19,7 +19,7 @@
     },
     {
       "name": "mbpp",
-      "how_used": "Course function solutions with a visible test. SFT weights 32 and 128."
+      "how_used": "Course function solutions with a visible test. SFT weights 32 and 128. Also fixed RL code problems."
     },
     {
       "name": "tinygsm_wide",
@@ -36,6 +36,10 @@
     {
       "name": "magicoder",
       "how_used": "Catalog Magicoder Python conversations. SFT weights 3 and 1."
+    },
+    {
+      "name": "tinygsm",
+      "how_used": "Fixed RL code problems (catalog TinyGSM, at most 50,000 documents; nanochat/rl.py), used only in the RL stage."
     }
   ]
 }
