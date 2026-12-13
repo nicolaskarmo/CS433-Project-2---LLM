@@ -22,18 +22,27 @@ It builds the data and the tokenizer, trains the five stages below, packages the
 
 ### Ladder
 
-Official evaluation on the 638 public validation problems: mean over the runs, with the range of the score.
+Each step keeps everything from the step above and has its own runner. Official evaluation on the 638 public validation problems: mean over the runs, with the range of the score.
 
-| Step | Runner | Runs | Arithmetic | GSM8K easy | Python math | MBPP easy | Score | FLOPs |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Course baseline (published, [§3.2](#32-the-baseline-gpu)) | [baseline.sh](runs/baseline.sh) | 1 | 2.00 | 7.50 | 26.00 | 0.00 | 8.87 | 1.06e18 |
-| + math/code pretraining and our SFT mix | [no-mask.sh](runs/ablations/no-mask.sh) | 3 | 17.33 | 26.30 | 59.50 | 7.69 | 27.71 (26.53–28.50) | 2.39e18 |
-| + calculator mask | [experiment.sh](runs/experiment.sh) before RL | 3 | 52.83 | 25.62 | 64.67 | 9.16 | 38.07 (35.97–40.05) | 2.39e18 |
-| + code RL | [experiment.sh](runs/experiment.sh) | 3 | 74.50 | 32.88 | 64.83 | 6.23 | **44.61** (43.19–45.62) | 2.42e18 |
+| # | Step | What changes from the step above | Runner | Runs | Score | Gain | FLOPs |
+|---|---|---|---|---:|---:|---:|---:|
+| 0 | Course baseline (published, [§3.2](#32-the-baseline-gpu)) | 2,520 updates on FineWeb, then 85 SFT updates | [baseline.sh](runs/baseline.sh) | 1 | 8.87 | | 1.06e18 |
+| 1 | + math/code pretraining | 3,072 more pretraining updates on 60% FineMath and 40% CodeParrot | [1-math-code-pretraining.sh](runs/ablations/1-math-code-pretraining.sh) | 3 | 19.03 (18.35–20.03) | +10.16 | 2.30e18 |
+| 2 | + broad SFT | MetaMathQA, Magicoder and 84K instead of 21K TinyGSM problems; 1,280 updates of 64 sequences instead of 85 of 512 | [2-broad-sft.sh](runs/ablations/2-broad-sft.sh) | 3 | 22.52 (21.57–23.75) | +3.49 | 2.33e18 |
+| 3 | + second SFT stage | 1,024 more updates at a lower learning rate, weighted towards GSM8K and MBPP, without SmolTalk | [3-second-sft-stage.sh](runs/ablations/3-second-sft-stage.sh) | 3 | 27.71 (26.53–28.50) | +5.19 | 2.39e18 |
+| 4 | + calculator mask | No loss on results typed after `=`; same data, updates and FLOPs | [4-calculator-mask.sh](runs/ablations/4-calculator-mask.sh) | 3 | 38.07 (35.97–40.05) | +10.36 | 2.39e18 |
+| 5 | + code RL: the full method | The fixed RL stage with 3e7 tokens on code problems | [experiment.sh](runs/experiment.sh) | 3 | **44.61** (43.19–45.62) | +6.54 | 2.42e18 |
 
-- **Pretraining and SFT mix.** This step changes two things at once: the second pretraining stage and the two SFT stages. The ladder does not separate them.
-- **Calculator mask.** Only the loss weights change. Arithmetic gains 35.5 points and Python math 5.2.
-- **Code RL.** Each run continues the calculator-mask run with the same number and gains 5.0 to 7.4 points. Arithmetic gains 21.7 points and GSM8K easy 7.3; MBPP easy loses 2.9.
+| Step | Arithmetic | GSM8K easy | Python math | MBPP easy | Score |
+|---|---:|---:|---:|---:|---:|
+| 0 Course baseline | 2.00 | 7.50 | 26.00 | 0.00 | 8.87 |
+| 1 + math/code pretraining | 6.83 | 14.74 | 48.67 | 5.86 | 19.03 |
+| 2 + broad SFT | 11.00 | 21.54 | 51.67 | 5.86 | 22.52 |
+| 3 + second SFT stage | 17.33 | 26.30 | 59.50 | 7.69 | 27.71 |
+| 4 + calculator mask | 52.83 | 25.62 | 64.67 | 9.16 | 38.07 |
+| 5 + code RL | 74.50 | 32.88 | 64.83 | 6.23 | **44.61** |
+
+The runs of step 1 are `pretraining`, of step 2 `broad-sft`, of step 3 `no-mask`, of step 4 `calc-mask` and of step 5 `code-rl`. Each `broad-sft` run is the first SFT stage of the `no-mask` run with the same number. Each code RL run continues the calculator-mask run with the same number and gains 5.0 to 7.4 points.
 
 | Run | Arithmetic | GSM8K easy | Python math | MBPP easy | Score | FLOPs |
 |---|---:|---:|---:|---:|---:|---:|
@@ -46,15 +55,22 @@ Official evaluation on the 638 public validation problems: mean over the runs, w
 | [no-mask-1](evaluations/no-mask-1/evaluation.json) | 19.50 | 23.81 | 63.00 | 7.69 | 28.50 | 2.386e18 |
 | [no-mask-2](evaluations/no-mask-2/evaluation.json) | 16.00 | 28.57 | 59.00 | 8.79 | 28.09 | 2.386e18 |
 | [no-mask-3](evaluations/no-mask-3/evaluation.json) | 16.50 | 26.53 | 56.50 | 6.59 | 26.53 | 2.386e18 |
+| [broad-sft-1](evaluations/broad-sft-1/evaluation.json) | 12.50 | 23.81 | 51.00 | 7.69 | 23.75 | 2.334e18 |
+| [broad-sft-2](evaluations/broad-sft-2/evaluation.json) | 11.50 | 17.69 | 50.50 | 6.59 | 21.57 | 2.334e18 |
+| [broad-sft-3](evaluations/broad-sft-3/evaluation.json) | 9.00 | 23.13 | 53.50 | 3.30 | 22.23 | 2.334e18 |
+| [pretraining-1](evaluations/pretraining-1/evaluation.json) | 7.50 | 17.01 | 49.00 | 6.59 | 20.03 | 2.303e18 |
+| [pretraining-2](evaluations/pretraining-2/evaluation.json) | 6.50 | 12.93 | 48.50 | 5.49 | 18.35 | 2.303e18 |
+| [pretraining-3](evaluations/pretraining-3/evaluation.json) | 6.50 | 14.29 | 48.50 | 5.49 | 18.70 | 2.303e18 |
 
-All nine runs share one pretrained model, so the ranges cover SFT and RL but not pretraining. The stages were run as separate jobs; `runs/experiment.sh` has not been run end to end in one go yet. The public validation suite was also used to choose the recipe, so expect the hidden-test score to be somewhat lower.
+All fifteen runs share one pretrained model, so the ranges cover SFT and RL but not pretraining. The stages were run as separate jobs; `runs/experiment.sh` has not been run end to end in one go yet. The public validation suite was also used to choose the recipe, so expect the hidden-test score to be somewhat lower.
 
-To rerun the steps before RL, after `runs/experiment.sh` and with the same `NANOCHAT_BASE_DIR`:
+To run a step, with a new or an existing `NANOCHAT_BASE_DIR`:
 
 ```bash
-bash runs/ablations/no-mask.sh                                # SFT without the mask
-python -m scripts.evaluate --model sft:calc-mask:1024         # with the mask, before RL
+bash runs/ablations/3-second-sft-stage.sh    # writes results/step-3.json
 ```
+
+Steps 1 to 4 share [`setup.sh`](runs/ablations/setup.sh), which trains our pretrained model as in `runs/experiment.sh`, or reuses it if the directory already has it.
 
 ## The project
 
@@ -806,7 +822,7 @@ Checklist:
 │   └── checkpoint_manager.py, common.py, loss_eval.py, flash_attention.py, fp8.py
 ├── runs/
 │   ├── experiment.sh                    # our experiment runner: rebuilds the submitted model
-│   ├── ablations/no-mask.sh             # our SFT stages without the calculator mask
+│   ├── ablations/                       # one runner per ladder step between the baseline and experiment.sh
 │   ├── baseline.sh                      # the baseline (GPU), an example of an experiment runner
 │   └── smoke_cpu.sh                     # end-to-end smoke test (laptop or GPU, ~10 min)
 ├── scripts/
