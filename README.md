@@ -4,19 +4,20 @@
 
 We selected [**code-rl-b**](evaluations/code-rl-2/evaluation.json) (`code-rl-2` in this repository), the best of several runs of our final recipe. It scored **45.62%** on the 638 public validation problems (57.30% math, 33.95% code) and used **2.4164e18** of the 3e18 training FLOPs.
 
-Ten runs of this recipe scored between **35.1** and **45.6** (mean 40.35). Seven reused a saved pretrained model: the three in the ladder averaged **44.61**, and four reruns scored 36.68–42.76. The three full rebuilds from scratch scored **36.49**, **38.05** and **35.12**. We submit the best run, so a rebuild will probably score lower.
+Across ten runs of this recipe, scores ranged from **35.1% to 45.6%** (mean **40.35%**). Seven reused a saved pretrained model. The three in the ladder averaged **44.61%**, and four reruns scored 36.68–42.76%. The three rebuilds from scratch scored [36.49%](evaluations/e2e-1/evaluation.json), [38.05%](evaluations/e2e-2/evaluation.json) and [35.12%](evaluations/rebuild/evaluation.json).
 
-### Reproduce the model
+### Evaluate the submitted checkpoint
 
-From the repository root, [`runs/experiment.sh`](runs/experiment.sh) prepares data, trains the tokenizer and model, packages the final policy, evaluates it and checks the result. Use an empty directory on a filesystem with space for the data and checkpoints. We used one GPU for the selected recipe. Changing the GPU count can change SFT packing.
+Download `submission.zip` (757 MiB) from the [shared Google Drive folder](https://drive.google.com/drive/folders/15s9I7GZV5pKDmKRUyf9t3qOJVAof8h_j?usp=sharing). The archive contains the **45.62%** checkpoint at RL step 593, its compute ledger, the tokenizer, the data card, the data manifest and a copy of [`runs/experiment.sh`](runs/experiment.sh). You can evaluate it without access to SCITAS or the training data.
+
+Place `submission.zip` one directory above a fresh checkout. From the repository root, verify the archive and extract it.
 
 ```bash
-export NANOCHAT_BASE_DIR="$(mktemp -d "${SCRATCH:-$HOME}/cs433.XXXXXXXX")"
-# For CUDA 12.6 on SCITAS, export GPU_EXTRA=gpu-cu126 in the allocated job.
-NPROC=1 bash runs/experiment.sh
+echo 'e360e0a96572707f9e722ea7229d18cec12fb030ff4d0a2dea6d4a05cd76f21d  ../submission.zip' | shasum -a 256 -c - &&
+  unzip -q ../submission.zip
 ```
 
-To evaluate the separately distributed checkpoint, unpack it in the repository root so that `submission/policy` exists. Use the same GPU extra as for training.
+On a GPU machine, run the official public evaluation and check the predictions against the package. For CUDA 12.6, set `GPU_EXTRA=gpu-cu126` before running these commands.
 
 ```bash
 uv sync --locked --extra "${GPU_EXTRA:-gpu}"
@@ -26,7 +27,19 @@ python -m scripts.check_submission --submission submission/ --evaluation results
 python -m scripts.check_flops --depth 12
 ```
 
-The final policy is step 593, with model SHA-256 `fd8e1591931d7056235efb74c67742a2efdc4528be6fac59420b9a3326d85633`. The [data card configuration](configs/data/calc_mask_card.json) documents the sources and their use. The [selected model](evaluations/code-rl-2/data_manifest.json) and [rebuild](evaluations/rebuild/data_manifest.json) have matching fingerprints and counts across 11 sources. The pipeline recorded 100 decontamination removals, including 87 from the two RL sources.
+The weights at `submission/policy/model_000593.pt` have SHA-256 `fd8e1591931d7056235efb74c67742a2efdc4528be6fac59420b9a3326d85633`. Compare the results with the [archived evaluation](evaluations/code-rl-2/evaluation.json).
+
+### Rebuild from scratch
+
+From the repository root, [`runs/experiment.sh`](runs/experiment.sh) prepares data, trains the tokenizer and model, packages the final policy, evaluates it and checks the result. Use an empty directory on a filesystem with space for the data and checkpoints. We used one GPU for the selected recipe. Changing the GPU count can change SFT packing.
+
+```bash
+export NANOCHAT_BASE_DIR="$(mktemp -d "${SCRATCH:-$HOME}/cs433.XXXXXXXX")"
+# For CUDA 12.6 on SCITAS, export GPU_EXTRA=gpu-cu126 in the allocated job.
+NPROC=1 bash runs/experiment.sh
+```
+
+The [data card configuration](configs/data/calc_mask_card.json) documents the sources and their use. The [selected model](evaluations/code-rl-2/data_manifest.json) and [rebuild](evaluations/rebuild/data_manifest.json) have matching fingerprints and counts across 11 sources. The pipeline recorded 100 decontamination removals, including 87 from the two RL sources.
 
 The course's d12 FLOP check uses 256 tokens. At 1,024 tokens the CPU check reports a 7.31% prefill discrepancy on both this model and the unmodified starter (`a5c7c4a`). The starter estimates causal attention while the CPU counter includes the dense attention matrix. Training and decode match at 1,024 tokens.
 
