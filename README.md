@@ -1,5 +1,7 @@
 # CS-433 Project 2, Option A: Compute-Limited LLM Training for Math & Code
 
+**Team:** Gaétan Bouthors, Christian Doering, Nicolas Karmolinski
+
 ## Our model and results
 
 We selected [**code-rl-b**](evaluations/code-rl-2/evaluation.json) (`code-rl-2` in this repository), the best of several runs of our final recipe. It scored **45.62%** on the 638 public validation problems (57.30% math, 33.95% code) and used **2.4164e18** of the 3e18 training FLOPs.
