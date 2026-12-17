@@ -1,0 +1,7 @@
+{
+  "comment": "Extra SFT data of runs/ablations/longer-sft.sh: the whole first shard of TinyGSM and the whole GSM8K-derived subset of MetaMathQA. Build with: python -m scripts.prepare_data --config configs/data/longer_sft.json",
+  "sft": {
+    "tinygsm_all": {"registry": "tinygsm"},
+    "metamath_all": {"registry": "metamathqa"}
+  }
+}

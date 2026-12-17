@@ -2,13 +2,33 @@
 
 ## Our model and results
 
-Our recipe scores **44.61** on the public validation suite (mean of three runs) with 2.42e18 of the 3e18 training FLOPs. [`runs/experiment.sh`](runs/experiment.sh) rebuilds it from scratch:
+We selected [**code-rl-b**](evaluations/code-rl-2/evaluation.json) (`code-rl-2` in this repository), the best of several runs of our final recipe. It scored **45.62%** on the 638 public validation problems (57.30% math, 33.95% code) and used **2.4164e18** of the 3e18 training FLOPs.
+
+Scores in the team's selection runs ranged from **36.5% to 45.6%**. Two end-to-end runs of [`runs/experiment.sh`](runs/experiment.sh) scored **36.49%** and **38.05%** according to the team. The three runs in the ablation ladder shared a pretrained checkpoint and averaged **44.61%**. A separate [rebuild from scratch](evaluations/rebuild/evaluation.json) scored **35.12%** and is outside the selection range.
+
+### Reproduce the model
+
+From the repository root, [`runs/experiment.sh`](runs/experiment.sh) prepares data, trains the tokenizer and model, packages the final policy, evaluates it and checks the result. Use an empty directory on a filesystem with space for the data and checkpoints. We used one GPU for the selected recipe. Changing the GPU count can change SFT packing.
 
 ```bash
-NANOCHAT_BASE_DIR=<empty directory> bash runs/experiment.sh    # on SCITAS: export GPU_EXTRA=gpu-cu126
+export NANOCHAT_BASE_DIR="$(mktemp -d "${SCRATCH:-$HOME}/cs433.XXXXXXXX")"
+# For CUDA 12.6 on SCITAS, export GPU_EXTRA=gpu-cu126 in the allocated job.
+NPROC=1 bash runs/experiment.sh
 ```
 
-It builds the data and the tokenizer, trains the five stages below, packages the model, runs the official evaluation on the package and checks it with [`scripts/check_submission.py`](scripts/check_submission.py). We measured on one GPU; more GPUs change the SFT packing.
+To evaluate the separately distributed checkpoint, unpack it in the repository root so that `submission/policy` exists. Use the same GPU extra as for training.
+
+```bash
+uv sync --locked --extra "${GPU_EXTRA:-gpu}"
+source .venv/bin/activate
+python -m scripts.evaluate --submission submission/ --output results/evaluation.json --save-outputs results/outputs.jsonl
+python -m scripts.check_submission --submission submission/ --evaluation results/evaluation.json --outputs results/outputs.jsonl
+python -m scripts.check_flops --depth 12
+```
+
+The final policy is step 593, with model SHA-256 `fd8e1591931d7056235efb74c67742a2efdc4528be6fac59420b9a3326d85633`. The [data card configuration](configs/data/calc_mask_card.json) documents the sources and their use. The [selected model](evaluations/code-rl-2/data_manifest.json) and [rebuild](evaluations/rebuild/data_manifest.json) have matching fingerprints and counts across 11 sources. The pipeline recorded 100 decontamination removals, including 87 from the two RL sources.
+
+The course's d12 FLOP check uses 256 tokens. At 1,024 tokens the CPU check reports a 7.31% prefill discrepancy on both this model and the unmodified starter (`a5c7c4a`). The starter estimates causal attention while the CPU counter includes the dense attention matrix. Training and decode match at 1,024 tokens.
 
 | Stage | Data | Updates | FLOPs |
 |---|---|---:|---:|
@@ -16,7 +36,7 @@ It builds the data and the tokenizer, trains the five stages below, packages the
 | Pretraining 2 | 60% FineMath, 40% CodeParrot | 3,072 | 1.25e18 |
 | SFT 1, calculator mask | GSM8K, MBPP, TinyGSM, SmolTalk, MetaMathQA, Magicoder | 1,280 | 0.06e18 |
 | SFT 2, calculator mask | the same without SmolTalk, weighted towards GSM8K and MBPP | 1,024 | 0.05e18 |
-| RL (fixed stage) | 3e7 tokens on code problems (TinyGSM, MBPP), none on math problems | ~600 | 0.03e18 |
+| RL (fixed stage) | 3e7 tokens on code problems (TinyGSM, MBPP), none on math problems | 593 | 0.03e18 |
 
 **Calculator mask.** MetaMathQA and SmolTalk answers type the result of an equation as plain text (`5*3 = 15`), where GSM8K answers call the calculator. We give these typed results no loss weight, so they no longer teach the model to skip the calculator. The text, the processed tokens and the FLOPs stay the same. See [`scripts/calc_mask.py`](scripts/calc_mask.py) and `--calc-mask` in `scripts/chat_sft.py`.
 
@@ -62,15 +82,40 @@ The runs of step 1 are `pretraining`, of step 2 `broad-sft`, of step 3 `no-mask`
 | [pretraining-2](evaluations/pretraining-2/evaluation.json) | 6.50 | 12.93 | 48.50 | 5.49 | 18.35 | 2.303e18 |
 | [pretraining-3](evaluations/pretraining-3/evaluation.json) | 6.50 | 14.29 | 48.50 | 5.49 | 18.70 | 2.303e18 |
 
-All fifteen runs share one pretrained model, so the ranges cover SFT and RL but not pretraining. The stages were run as separate jobs; `runs/experiment.sh` has not been run end to end in one go yet. The public validation suite was also used to choose the recipe, so expect the hidden-test score to be somewhat lower.
+The fifteen runs in steps 1–5 share one pretrained model, so the ranges measure post-training variation. We kept the last checkpoint of each stage and used public validation scores to select among completed runs. The independent rebuild used the same runner with refactored SFT code at `7de586e`. We have not isolated the cause of the score gap.
 
-To run a step, with a new or an existing `NANOCHAT_BASE_DIR`:
+### Controlled comparisons
+
+Run each script from the repository root with Bash. The scripts use [setup.sh](runs/ablations/setup.sh) and reuse existing parents under `NANOCHAT_BASE_DIR`. Use a fresh directory for each independent trial. Run the split RL script after the full recipe in the same directory to compare both policies from the same SFT checkpoint. Ablation evaluations go to `results/` and should be saved before repeating a run. Archived scores are in [evaluations](evaluations) under the corresponding names.
+
+| Comparison | Runner | Public score (%) |
+|---|---|---:|
+| FineWeb continuation, same compute and masked SFT as step 4 | [web-pretraining](runs/ablations/web-pretraining.sh) | 31.11 vs 38.07 (three each) |
+| 4,480 math/code updates with 24 FineMath and 10 CodeParrot shards | [longer-pretraining](runs/ablations/longer-pretraining.sh) | 41.93 before RL, 43.34 after RL (three each) |
+| One 2,304-update SFT stage with the combined mixture | [one-sft-stage](runs/ablations/one-sft-stage.sh) | 26.71 vs 38.07 (three each) |
+| Keep the broad mixture in both SFT stages | [broad-sft-twice](runs/ablations/broad-sft-twice.sh) | 29.30 vs 38.07 (three each) |
+| Extend the first SFT stage to 9,000 updates and expand its data | [longer-sft](runs/ablations/longer-sft.sh) | 40.89 vs 44.61 after RL (three each) |
+| Spend all 30M RL tokens on math | [math-rl](runs/ablations/math-rl.sh) | 38.12 vs 44.61 (three each) |
+| 4,992 web and 2,031 math/code updates, unmasked SFT, masked SFT, then code RL on the masked model | [more-web](runs/ablations/more-web.sh) | [28.85](evaluations/more-web-no-mask/evaluation.json), [30.17](evaluations/more-web-mask/evaluation.json), [31.00](evaluations/more-web-rl/evaluation.json) (one each) |
+| Remove SmolTalk from unmasked step 3 | [no-smoltalk](runs/ablations/no-smoltalk.sh) | 27.94 vs 27.71 (three each) |
+| Code RL from unmasked step 3 | [no-mask-rl](runs/ablations/no-mask-rl.sh) | 29.88 vs 44.61 (three each) |
+| Split 15M math / 15M code RL from the SFT parent of code-rl-3 | [split-rl](runs/ablations/split-rl.sh) | [36.32](evaluations/split-rl-3/evaluation.json) vs [43.19](evaluations/code-rl-3/evaluation.json) |
+| Same split from the independent rebuild's SFT parent | [split-rl](runs/ablations/split-rl.sh) | [32.11](evaluations/split-rl-rebuild/evaluation.json) vs [35.12](evaluations/rebuild/evaluation.json) |
+
+The FineWeb control restarts the reader and revisits web documents. The longer pretraining recipes also change the data pool or the stage allocation. The 4,480-update variant reached [46.78% in one run](evaluations/longer-pretraining-1/evaluation.json). Its three-run mean was 43.34%, compared with 44.61% for the selected recipe. The two split comparisons are individual pairs. The code-only policy in each pair uses 30M code tokens.
+
+The [team's archived results](https://github.com/nicolaskarmo/CS433-Project-2---LLM/tree/bd344380934f4c8971a357a6699e966abeae219b/results) include the 4,480-update runs (`xl-*`), extra post-training runs (`long-mine*`), and a separate set of split-RL tests (`mixrl-*`). The more-web, no-SmolTalk and unmasked RL evaluations come from `45eb9ab`, with the extended web schedule in `fef714b`. The runners use local checkpoint tags in place of cluster paths.
+
+### Calculator use
+
+The solver extracts a final number before writing math outputs. To count tool calls, [replay the first batch](scripts/replay.py) with the official greedy settings and inspect the generated text before extraction.
 
 ```bash
-bash runs/ablations/3-second-sft-stage.sh    # writes results/step-3.json
+python -m scripts.replay submission/policy results/replay.jsonl
+python -m scripts.replay --input results/replay.jsonl
 ```
 
-Steps 1 to 4 share [`setup.sh`](runs/ablations/setup.sh), which trains our pretrained model as in `runs/experiment.sh`, or reuses it if the directory already has it.
+For intermediate models replace `submission/policy` with `sft:step-3` or `sft:step-4` after the corresponding ablation, or `sft:calc-mask` after the full recipe. Choose a new output file for each replay. [Replay counts](evaluations/arithmetic.json) cover the 200 arithmetic problems. Each answer with one or more calculator calls counts once. The phrase `The answer is:` and a numerical expression following `####` are separate, potentially overlapping indicators. The selected run went from 139 problems with calls before RL to 180 afterwards. The independent rebuild went from 128 to 100.
 
 ## The project
 

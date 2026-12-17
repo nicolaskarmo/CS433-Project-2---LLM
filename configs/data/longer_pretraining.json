@@ -1,0 +1,7 @@
+{
+  "comment": "Extra pretraining data of runs/ablations/longer-pretraining.sh: 24 FineMath and 10 CodeParrot shards (calc_mask.json has 5 and 4). Build with: python -m scripts.prepare_data --config configs/data/longer_pretraining.json",
+  "pretrain": {
+    "finemath_more": {"registry": "finemath", "num_shards": 24},
+    "codeparrot_more": {"registry": "codeparrot", "num_shards": 10}
+  }
+}

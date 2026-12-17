@@ -1,0 +1,90 @@
+{
+  "no-mask-1": {
+    "problems": 200,
+    "correct": 39,
+    "with_call": 0,
+    "correct_with_call": 0,
+    "answer_phrase": 188,
+    "expression": 0
+  },
+  "no-mask-2": {
+    "problems": 200,
+    "correct": 32,
+    "with_call": 0,
+    "correct_with_call": 0,
+    "answer_phrase": 193,
+    "expression": 0
+  },
+  "no-mask-3": {
+    "problems": 200,
+    "correct": 33,
+    "with_call": 0,
+    "correct_with_call": 0,
+    "answer_phrase": 192,
+    "expression": 0
+  },
+  "calc-mask-1": {
+    "problems": 200,
+    "correct": 123,
+    "with_call": 145,
+    "correct_with_call": 119,
+    "answer_phrase": 49,
+    "expression": 0
+  },
+  "calc-mask-2": {
+    "problems": 200,
+    "correct": 102,
+    "with_call": 139,
+    "correct_with_call": 98,
+    "answer_phrase": 42,
+    "expression": 3
+  },
+  "calc-mask-3": {
+    "problems": 200,
+    "correct": 92,
+    "with_call": 132,
+    "correct_with_call": 90,
+    "answer_phrase": 74,
+    "expression": 0
+  },
+  "code-rl-1": {
+    "problems": 200,
+    "correct": 155,
+    "with_call": 163,
+    "correct_with_call": 151,
+    "answer_phrase": 34,
+    "expression": 0
+  },
+  "code-rl-2": {
+    "problems": 200,
+    "correct": 153,
+    "with_call": 180,
+    "correct_with_call": 150,
+    "answer_phrase": 15,
+    "expression": 2
+  },
+  "code-rl-3": {
+    "problems": 200,
+    "correct": 139,
+    "with_call": 170,
+    "correct_with_call": 137,
+    "answer_phrase": 31,
+    "expression": 0
+  },
+  "rebuild-sft": {
+    "problems": 200,
+    "correct": 99,
+    "with_call": 128,
+    "correct_with_call": 99,
+    "answer_phrase": 53,
+    "expression": 14
+  },
+  "rebuild": {
+    "problems": 200,
+    "correct": 88,
+    "with_call": 100,
+    "correct_with_call": 84,
+    "answer_phrase": 68,
+    "expression": 36
+  }
+}

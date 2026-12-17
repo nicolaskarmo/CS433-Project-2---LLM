@@ -1,6 +1,5 @@
-# Shared by the ladder steps in this directory (sourced, not run): the environment, the data and our pretrained model,
-# exactly as in runs/experiment.sh. Data and checkpoints that already exist in NANOCHAT_BASE_DIR are reused, so the
-# steps can share one directory with each other and with runs/experiment.sh.
+# Source from a runner to prepare the shared data and checkpoints. Pass "data" or
+# "web" to stop before a pretraining stage that the ablation replaces.
 export OMP_NUM_THREADS=1
 export NANOCHAT_BASE_DIR="${NANOCHAT_BASE_DIR:-$HOME/.cache/nanochat}"
 NPROC="${NPROC:-1}"
@@ -17,18 +16,26 @@ source .venv/bin/activate
 
 if [ "$NPROC" -gt 1 ]; then LAUNCH="torchrun --standalone --nproc_per_node=$NPROC -m"; SEP="--"; else LAUNCH="python -m"; SEP=""; fi
 
-if [ ! -f "$NANOCHAT_BASE_DIR/base_checkpoints/long/model_003072.pt" ]; then
+if [[ ${1:-} == "" && -f "$NANOCHAT_BASE_DIR/base_checkpoints/long/model_003072.pt" ]]; then
+    return
+fi
 # Data and tokenizer
 python -m scripts.prepare_data --config configs/data/calc_mask.json --num-workers="${SLURM_CPUS_PER_TASK:-8}"
-python -m scripts.tok_train
+if [ ! -f "$NANOCHAT_BASE_DIR/tokenizer/token_bytes.pt" ]; then
+    python -m scripts.tok_train
+fi
+if [[ ${1:-} == data ]]; then return; fi
 
 # Pretraining on FineWeb, as in runs/baseline.sh
-$LAUNCH scripts.base_train $SEP \
-    --depth=12 --max-seq-len=1024 --window-pattern=L \
-    --mixture=configs/mixtures/baseline.json \
-    --num-iterations=2520 \
-    --device-batch-size=32 \
-    --model-tag=web --run=$WANDB_RUN
+if [ ! -f "$NANOCHAT_BASE_DIR/base_checkpoints/web/model_002520.pt" ]; then
+    $LAUNCH scripts.base_train $SEP \
+        --depth=12 --max-seq-len=1024 --window-pattern=L \
+        --mixture=configs/mixtures/baseline.json \
+        --num-iterations=2520 \
+        --device-batch-size=32 \
+        --model-tag=web --run=$WANDB_RUN
+fi
+if [[ ${1:-} == web ]]; then return; fi
 
 # Continue from the 2,520-step web checkpoint for 3,072 math/code updates.
 $LAUNCH scripts.base_train $SEP \
@@ -36,4 +43,3 @@ $LAUNCH scripts.base_train $SEP \
     --mixture="finemath:0.6,codeparrot:0.4" --num-iterations=3072 --save-every=1536 \
     --batch-size=512 --device-batch-size=32 \
     --model-tag=long --run=$WANDB_RUN
-fi
