@@ -4,7 +4,7 @@
 
 We selected [**code-rl-b**](evaluations/code-rl-2/evaluation.json) (`code-rl-2` in this repository), the best of several runs of our final recipe. It scored **45.62%** on the 638 public validation problems (57.30% math, 33.95% code) and used **2.4164e18** of the 3e18 training FLOPs.
 
-Scores in the team's selection runs ranged from **36.5% to 45.6%**. Two end-to-end runs of [`runs/experiment.sh`](runs/experiment.sh) scored **36.49%** and **38.05%** according to the team. The three runs in the ablation ladder shared a pretrained checkpoint and averaged **44.61%**. A separate [rebuild from scratch](evaluations/rebuild/evaluation.json) scored **35.12%** and is outside the selection range.
+Ten runs of this recipe scored between **35.1** and **45.6** (mean 40.35). Seven reused a saved pretrained model: the three in the ladder averaged **44.61**, and four reruns scored 36.68–42.76. The three full rebuilds from scratch scored **36.49**, **38.05** and **35.12**. We submit the best run, so a rebuild will probably score lower.
 
 ### Reproduce the model
 
